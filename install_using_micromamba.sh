@@ -61,6 +61,15 @@ else
 fi
 
 # ==================================================
+# Set executable permissions
+# ==================================================
+
+echo "Setting executable permissions for POEM scripts..."
+
+chmod +x poem
+find . -type f -name "*.sh" -exec chmod +x {} +
+
+# ==================================================
 # 4. Complete installation
 # ==================================================
 
