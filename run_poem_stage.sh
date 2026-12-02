@@ -200,8 +200,8 @@ fi
 # 10. Activate Conda environment
 # ==================================================
 
-eval "$(conda shell.bash hook)" || exit 1
-conda activate poem_env || exit 1
+# eval "$(conda shell.bash hook)" || exit 1
+# conda activate poem_env || exit 1
 
 
 # ==================================================

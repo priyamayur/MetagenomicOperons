@@ -46,23 +46,43 @@ git clone <repository-url>
 cd MetagenomicOperons
 ```
 
-Install the dependencies using the provided installation script:
+POEM provides two installation scripts depending on the package manager available on your system. Users can install POEM using either Conda or Micromamba.
+
+#### Option 1: Installation using Conda
 
 ```bash
 bash install.sh
 ```
 
-The installation script:
+#### Option 2: Installation using Micromamba
 
-- Creates a Conda environment named `poem_env`.
-- Installs Python 3.12 and the required bioinformatics tools and Python packages.
-- Downloads and extracts the COG2020 reference database into `data/cog/`.
+```bash
+bash install_using_micromamba.sh
+```
 
-Activate the environment:
+Both installation scripts:
+
+- Create an environment named `poem_env`.
+- Install Python 3.12 and the required bioinformatics tools and Python packages.
+- Download and extract the COG2020 reference database into `data/cog/`.
+
+#### Activate the environment
+
+After installation, activate the environment using the corresponding package manager.
+
+For Conda users:
 
 ```bash
 conda activate poem_env
 ```
+
+For Micromamba users:
+
+```bash
+micromamba activate poem_env
+```
+
+**Note:** The `poem_env` environment must be activated before running POEM, including full pipeline execution and individual pipeline stages.
 
 POEM is now ready to use. To test the installation and pipeline functionality, follow the instructions in [Section 2.1: Testing POEM with the example dataset](#21-testing-poem-with-the-example-dataset).
 
