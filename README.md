@@ -18,6 +18,27 @@ POEM is a computational pipeline for predicting operons and identifying conserve
 
 ## 1. Installation
 
+POEM is designed to run on Linux and Windows through Windows Subsystem for Linux (WSL2).
+
+### 1.1 Requirements
+
+- Linux or Windows Subsystem for Linux (WSL2)
+- Conda (version 23.10 or later recommended)
+- Git
+- Internet access for installation and database download
+
+Python 3.12 and all required software dependencies are installed automatically by the installation script.
+
+### 1.2 Additional instructions for Windows users
+
+Windows users must install [Windows Subsystem for Linux (WSL2)](https://learn.microsoft.com/en-us/windows/wsl/install) and configure Conda within the WSL environment.
+
+All installation and execution commands must be run from the WSL terminal. We recommend cloning and running POEM directly within the WSL Linux filesystem (e.g., the home directory `~`) rather than the mounted Windows filesystem (e.g., `/mnt/c/`) for better performance and filesystem compatibility.
+
+Linux users can skip this step.
+
+### 1.3 Install POEM
+
 Clone the POEM repository:
 
 ```bash
@@ -31,18 +52,19 @@ Install the dependencies using the provided installation script:
 bash install.sh
 ```
 
-The installation script creates a Conda environment named `con_env`, installs the required software packages, and downloads the COG2020 reference database.
+The installation script:
 
-**Requirements:**
-- Conda and Mamba
-- Python 3.12 (installed by the script)
-- Internet access for installation and database download
+- Creates a Conda environment named `poem_env`.
+- Installs Python 3.12 and the required bioinformatics tools and Python packages.
+- Downloads and extracts the COG2020 reference database into `data/cog/`.
 
 Activate the environment:
 
 ```bash
-conda activate con_env
+conda activate poem_env
 ```
+
+POEM is now ready to use. To test the installation and pipeline functionality, follow the instructions in [Section 2.1: Testing POEM with the example dataset](#21-testing-poem-with-the-example-dataset).
 
 ## 2. Running POEM
 

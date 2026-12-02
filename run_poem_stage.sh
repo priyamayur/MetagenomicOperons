@@ -201,7 +201,7 @@ fi
 # ==================================================
 
 eval "$(conda shell.bash hook)" || exit 1
-conda activate con_env || exit 1
+conda activate poem_env || exit 1
 
 
 # ==================================================

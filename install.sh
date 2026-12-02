@@ -1,36 +1,69 @@
-#! /bin/bash
+#!/bin/bash
 
-echo "checking"
-conda create -y -n con_env
-#eval "$(conda shell.bash hook)"
+set -e
+
+# ==================================================
+# 1. Setup
+# ==================================================
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+# Check if Conda is installed
+if ! command -v conda &> /dev/null; then
+    echo "Error: Conda is not installed."
+    exit 1
+fi
+
+# Initialize Conda
 eval "$(conda shell.bash hook)"
-conda activate con_env
 
-conda install -y python=3.12.0
+# ==================================================
+# 2. Create Conda environment and install dependencies
+# ==================================================
+
+echo "Creating POEM Conda environment..."
+
+conda create -y -n poem_env \
+    --override-channels \
+    --strict-channel-priority \
+    -c conda-forge \
+    -c bioconda \
+    python=3.12 \
+    megahit spades idba prodigal cd-hit \
+    blast diamond biopython quast \
+    pandas scikit-learn=1.6.1 tqdm numba \
+    leidenalg matplotlib python-igraph \
+    networkx dash_cytoscape wget
+
+conda activate poem_env
+
+# ==================================================
+# 3. Download COG2020 database
+# ==================================================
+
 source config
 
-mamba install  -y -c bioconda megahit spades idba prodigal cd-hit blast diamond biopython quast
+echo "Downloading COG2020 database..."
 
-mamba install -y -c conda-forge pandas scikit-learn tqdm numba
-mamba install -y -c conda-forge leidenalg matplotlib igraph networkx dash_cytoscape
+mkdir -p "$cog_path"
 
-#conda install  -y -c bioconda metawrap
-#metawrap assembly -h
+if [ -z "$(ls -A "$cog_path")" ]; then
+    echo "Downloading COG2020 files..."
+    wget -c 'ftp://ftp.ncbi.nih.gov/pub/COG/COG2020/data/*20*' \
+        -P "$cog_path"
 
-echo "Download COG database"
-
-#cog_directory="data/cog"
-if [ -z "$(ls -A $cog_directory)" ]; then
-    echo "Directory is empty. Proceeding with wget..."
-    wget -q -c ftp://ftp.ncbi.nih.gov/pub/COG/COG2020/data/*20* -P $cog_path
-    gunzip $cog_path/cog-20.fa.gz
+    gunzip "$cog_path/cog-20.fa.gz"
 else
-    echo "Directory is not empty. Skipping wget cog."
+    echo "COG directory is not empty. Skipping download."
 fi
+
+# ==================================================
+# 4. Complete installation
+# ==================================================
 
 conda deactivate
 
-#mamba uninstall bioconda::megahit
-
-
-
+echo "POEM installation completed successfully."
+echo "Activate the environment using:"
+echo "conda activate poem_env"
