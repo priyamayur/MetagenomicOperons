@@ -102,7 +102,7 @@ and pipeline functionality using the provided example dataset.
 This command runs the complete POEM pipeline using the predefined
 input files and output directory specified in `example_config`.
 
-The test run uses the default metagenomic assembler (`spades`) and
+The test run uses the default metagenomic assembler (`spades`) the default functional annotation tool (`diamond`), and
 the default pooled operon prediction classifier (`all_species`).
 
 Upon successful completion, users can explore
@@ -128,37 +128,39 @@ This option runs the complete POEM pipeline starting from raw paired-end metagen
 
 **Optional parameters:**
 
-| Parameter | Description | Default |
-|---|---|---|
-| `-a <assembler>` | Metagenomic assembly tool | `spades` |
-| `--model <name>` | Operon prediction classifier | `all_species` |
+| Parameter | Description | Supported options | Default |
+|---|---|---|---|
+| `-a <assembler>` | Metagenomic assembly tool | `spades`, `megahit`, `idba` | `spades` |
+| `--model <name>` | Operon prediction classifier | `all_species`, `ecoli`, `bsub`, `glutamicum`, `pylori`, `pneumophila`, `monocytogenes`, `profundum`, `aeruginosa`, `pneumoniae` | `all_species` |
+| `--annotator <name>` | Functional annotation tool | `diamond`, `mmseqs2` | `diamond` |
 
-POEM uses metaSPAdes as the default assembler. The following assemblers are supported:
+- **Metagenomic assembler (`-a`):** POEM supports metaSPAdes, MEGAHIT,
+  and IDBA-UD for assembling paired-end sequencing reads. metaSPAdes
+  is used by default.
 
-- `spades`: metaSPAdes
-- `megahit`: MEGAHIT
-- `idba`: IDBA-UD
+- **Operon prediction classifier (`--model`):** POEM provides nine
+  species-specific Random Forest classifiers and one pooled classifier
+  trained on operon data from all nine bacterial species. The pooled
+  classifier (`all_species`) is the default and is intended for general
+  metagenomic applications.
 
-#### Operon prediction classifier selection (`--model`)
-
-POEM provides Random Forest classifiers trained on operon data from nine bacterial species, including individual species-specific classifiers and a pooled classifier trained on the combined dataset.
-
-The following classifiers are supported:
-
-- `all_species`: Pooled classifier trained on all nine bacterial species (default)
-- `monocytogenes`: Classifier trained on *Listeria monocytogenes*
-
-The pooled classifier is intended for general metagenomic applications, where the species composition may be unknown.
+- **Functional annotation tool (`--annotator`):** POEM supports DIAMOND
+  BLASTP and MMseqs2 for functional annotation against the COG2020
+  reference database. DIAMOND is used by default. Search sensitivity
+  parameters can be modified in `pipeline/config_pipeline`.
 
 #### Example with optional parameters
 
-For example, to run POEM using MEGAHIT and the *Listeria monocytogenes* operon prediction classifier:
+For example, to run POEM using MEGAHIT for metagenomic assembly,
+MMseqs2 for functional annotation, and the *Listeria monocytogenes*
+operon prediction classifier:
 
 ```bash
 ./poem \
     -1 reads_R1.fastq.gz \
     -2 reads_R2.fastq.gz \
     -a megahit \
+    --annotator mmseqs2 \
     --model monocytogenes \
     -o results/
 ```
@@ -182,9 +184,11 @@ This option is intended for users who have already performed metagenomic assembl
 
 **Optional parameters:**
 
-| Parameter | Description | Default |
-|---|---|---|
-| `--model <name>` | Operon prediction classifier | `all_species` |
+| Parameter | Description | Supported options | Default |
+|---|---|---|---|
+| `--model <name>` | Operon prediction classifier | `all_species`, `ecoli`, `bsub`, `glutamicum`, `pylori`, `pneumophila`, `monocytogenes`, `profundum`, `aeruginosa`, `pneumoniae` | `all_species` |
+| `--annotator <name>` | Functional annotation tool | `diamond`, `mmseqs2` | `diamond` |
+
 
 ---
 
@@ -211,9 +215,11 @@ This option is intended for users who have already performed metagenomic assembl
 
 **Optional parameters:**
 
-| Parameter | Description | Default |
-|---|---|---|
-| `--model <name>` | Operon prediction classifier | `all_species` |
+| Parameter | Description | Supported options | Default |
+|---|---|---|---|
+| `--model <name>` | Operon prediction classifier | `all_species`, `ecoli`, `bsub`, `glutamicum`, `pylori`, `pneumophila`, `monocytogenes`, `profundum`, `aeruginosa`, `pneumoniae` | `all_species` |
+| `--annotator <name>` | Functional annotation tool | `diamond`, `mmseqs2` | `diamond` |
+
 
 The GFF and protein FASTA files must correspond to the same assembled contigs. Both annotation and protein translation files must be provided. POEM standardizes identifiers for downstream processing.
 
@@ -254,6 +260,12 @@ To select an alternative operon prediction classifier:
 
 ```bash
 ./poem -s predict-operons -o results/ --model monocytogenes
+```
+
+To perform functional annotation using MMseqs2 instead of DIAMOND:
+
+```bash
+./poem -s function-prediction -o results/ --annotator mmseqs2
 ```
 
 Stage-wise execution requires the corresponding upstream input files
@@ -301,11 +313,21 @@ Depending on the input option, POEM runs the following stages:
 
 1. **Assembly:** Assemble paired-end reads using SPAdes, MEGAHIT, or IDBA-UD.
 2. **Gene prediction:** Predict protein-coding genes using Prodigal.
-3. **Function prediction:** Assign COG annotations using DIAMOND BLASTP.
+3. **Function prediction:** Assign COG annotations using DIAMOND BLASTP or MMseqs2.
 4. **Protein clustering:** Cluster predicted proteins using CD-HIT.
 5. **Operon prediction:** Predict operons and process their COG associations.
 6. **Core-operon identification:** Identify conserved core operons using network-based analysis.
 7. **Visualization:** Explore predicted core operons using an interactive Dash interface.
+
+### Configurable pipeline parameters
+
+Users can modify the following parameters in `pipeline/config_pipeline`:
+
+| Parameter | Description | Default |
+|---|---|---|
+| `diamond_sensitivity` | DIAMOND search sensitivity | `--very-sensitive` |
+| `mmseqs_sensitivity` | MMseqs2 search sensitivity | `5.7` |
+| `cdhit_threshold` | CD-HIT sequence identity threshold | `0.98` |
 
 ## 4. Output Files
 
@@ -322,7 +344,7 @@ results/
 │   ├── protein.translations.faa
 │   └── dna.translations.faa
 ├── function_prediction_output/
-│   └── diamond_cog_reference.tsv
+│   └── cog_reference.tsv
 ├── cdhit_output/
 │   ├── clustered_proteins.fasta
 │   ├── clustered_proteins.fasta.clstr
@@ -360,7 +382,7 @@ results/
 
 | File | Description |
 |---|---|
-| `diamond_cog_reference.tsv` | DIAMOND BLASTP alignment results against the COG reference protein database. |
+| `cog_reference.tsv` | DIAMOND BLASTP alignment results against the COG reference protein database. |
 
 ### Protein clustering output (`cdhit_output/`)
 

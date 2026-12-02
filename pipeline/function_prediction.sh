@@ -1,4 +1,3 @@
-
 #!/bin/bash
 
 # ==================================================
@@ -15,28 +14,32 @@ source "$SCRIPTPATH/config_pipeline" || exit 1
 # 2. Help message
 # ==================================================
 
-
 show_usage() {
     cat <<'EOF'
 POEM - Function Prediction
 
 Usage:
-  ./poem -s function-prediction -o <poem_results_dir> [-gf <proteins.faa>]
+  ./poem -s function-prediction -o <poem_results_dir>
+      [-gf <proteins.faa>] [--annotator <name>]
 
 Arguments:
-  -o <directory>  Root directory for POEM pipeline results
-  -gf <file>      Protein sequences in FASTA format (optional)
-  -h, --help      Show this help message
+  -o <directory>      Root directory for POEM pipeline results
+  -gf <file>          Protein sequences in FASTA format (optional)
+  --annotator <name>  Functional annotation tool
+                      Supported: diamond, mmseqs2
+                      Default: diamond
+  -h, --help          Show this help message
 
 If you omit -gf, POEM uses the proteins from gene prediction under
 the same results directory:
   <poem_results_dir>/gene_prediction_output/protein.translations.faa
 
 Output:
-  <poem_results_dir>/function_prediction_output/diamond_cog_reference.tsv
+  <poem_results_dir>/function_prediction_output/cog_reference.tsv
 
-Example:
+Examples:
   ./poem -s function-prediction -o poem_stage_test
+  ./poem -s function-prediction -o poem_stage_test --annotator mmseqs2
 EOF
 }
 
@@ -47,6 +50,7 @@ EOF
 
 gene_file=""
 output_folder=""
+annotator="diamond"
 
 
 # ==================================================
@@ -57,7 +61,7 @@ while [[ $# -gt 0 ]]; do
 
     case "$1" in
 
-        -gf|-o)
+        -gf|-o|--annotator)
             if [ $# -lt 2 ] || [[ "$2" == -* ]]; then
                 echo "Error: Missing value for $1"
                 exit 1
@@ -66,6 +70,7 @@ while [[ $# -gt 0 ]]; do
             case "$1" in
                 -gf) gene_file="$2" ;;
                 -o) output_folder="$2" ;;
+                --annotator) annotator="$2" ;;
             esac
 
             shift 2
@@ -107,6 +112,31 @@ if [ -z "$output_folder" ]; then
     exit 1
 fi
 
+# Validate functional annotation tool
+case "$annotator" in
+
+    diamond)
+        if ! command -v diamond &> /dev/null; then
+            echo "Error: DIAMOND is not installed."
+            exit 1
+        fi
+        ;;
+
+    mmseqs2)
+        if ! command -v mmseqs &> /dev/null; then
+            echo "Error: MMseqs2 is not installed."
+            exit 1
+        fi
+        ;;
+
+    *)
+        echo "Error: Unsupported annotation tool '$annotator'."
+        echo "Supported tools: diamond, mmseqs2"
+        exit 1
+        ;;
+
+esac
+
 # Reference COG sequences
 cog_file="${cog_path}/cog-20.fa"
 
@@ -129,57 +159,95 @@ fi
 
 mkdir -p "$output_folder" || exit 1
 
+cog_output="${output_folder}/cog_reference.tsv"
+log_file="${output_folder}/function_prediction.log"
+
 echo ""
 echo "POEM - Starting COG function prediction"
+echo "Annotation tool: $annotator"
 echo "Input proteins: $gene_file"
 echo "COG reference: $cog_file"
 echo "Output directory: $output_folder"
+echo "Log file: $log_file"
 echo ""
 
 
 # ==================================================
-# 7. Build DIAMOND database
+# 7. Run functional annotation using DIAMOND
 # ==================================================
 
-echo "[1/2] Building the DIAMOND COG reference database."
+if [ "$annotator" = "diamond" ]; then
 
-diamond makedb \
-    --in "$cog_file" \
-    -d "$output_folder/cog_db" \
-    --quiet || {
-        echo "Error: DIAMOND database creation failed." >&2
-        exit 1
+    echo "[1/2] Building the DIAMOND COG reference database."
+
+    diamond makedb \
+        --in "$cog_file" \
+        -d "$output_folder/cog_db" \
+        > "$log_file" 2>&1 || {
+            echo "Error: DIAMOND database creation failed." >&2
+            echo "See log file: $log_file" >&2
+            exit 1
+        }
+
+    echo "[2/2] Running DIAMOND BLASTP."
+
+    diamond blastp \
+        -d "$output_folder/cog_db" \
+        -q "$gene_file" \
+        -o "$cog_output" \
+        "$diamond_sensitivity" \
+        >> "$log_file" 2>&1 || {
+            echo "Error: DIAMOND BLASTP failed." >&2
+            echo "See log file: $log_file" >&2
+            exit 1
+        }
+
+fi
+
+
+# ==================================================
+# 8. Run functional annotation using MMseqs2
+# ==================================================
+
+if [ "$annotator" = "mmseqs2" ]; then
+
+    echo "Running MMseqs2 protein sequence search."
+
+    mmseqs easy-search \
+        "$gene_file" \
+        "$cog_file" \
+        "$cog_output" \
+        "$output_folder/mmseqs_tmp" \
+        -s "$mmseqs_sensitivity" \
+        -e 1e-3 \
+        -a \
+        --format-output "query,target,pident,alnlen,mismatch,gapopen,qstart,qend,tstart,tend,evalue,bits" \
+        --remove-tmp-files 0 \
+        > "$log_file" 2>&1 || {
+            echo "Error: MMseqs2 search failed." >&2
+            echo "See log file: $log_file" >&2
+            exit 1
+        }
+
+    # Remove temporary files after successful execution
+    rm -rf -- "$output_folder/mmseqs_tmp" >> "$log_file" 2>&1 || {
+        echo "Warning: Unable to remove MMseqs2 temporary files." >&2
     }
 
-
-# ==================================================
-# 8. Run DIAMOND BLASTP
-# ==================================================
-
-echo "[2/2] Running DIAMOND BLASTP."
-
-diamond blastp \
-    -d "$output_folder/cog_db" \
-    -q "$gene_file" \
-    -o "$output_folder/diamond_cog_reference.tsv" \
-    --very-sensitive \
-    --quiet || {
-        echo "Error: DIAMOND BLASTP failed." >&2
-        exit 1
-    }
+fi
 
 
 # ==================================================
 # 9. Validate output
 # ==================================================
 
-diamond_output="${output_folder}/diamond_cog_reference.tsv"
-
-if [ ! -f "$diamond_output" ]; then
-    echo "Error: DIAMOND output file was not generated."
+if [ ! -f "$cog_output" ]; then
+    echo "Error: COG alignment output file was not generated."
     exit 1
 fi
 
 echo ""
 echo "Function prediction completed successfully."
-echo "DIAMOND results: $diamond_output"
+echo "Annotation tool: $annotator"
+echo "COG alignment results: $cog_output"
+echo "Log file: $log_file"

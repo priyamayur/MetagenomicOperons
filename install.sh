@@ -31,7 +31,7 @@ conda create -y -n poem_env \
     -c bioconda \
     python=3.12 \
     megahit spades idba prodigal cd-hit \
-    blast diamond biopython quast \
+    blast diamond mmseqs2 biopython quast \
     pandas scikit-learn=1.6.1 tqdm numba \
     leidenalg matplotlib python-igraph \
     networkx dash_cytoscape wget

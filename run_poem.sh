@@ -18,9 +18,9 @@ show_usage() {
 POEM - Metagenomic Operon Prediction
 
 Usage:
-  poem -1 <R1.fastq> -2 <R2.fastq> -o <poem_results_dir> [-a assembler] [--model <name>]
-  poem -af <contigs.fa> -o <poem_results_dir> [--model <name>]
-  poem -af <contigs.fa> -gff <genes.gff> -pf <proteins.faa> -o <poem_results_dir> [--model <name>]
+  poem -1 <R1.fastq> -2 <R2.fastq> -o <poem_results_dir> [-a assembler] [--model <name>] [--annotator <name>]
+  poem -af <contigs.fa> -o <poem_results_dir> [--model <name>] [--annotator <name>]
+  poem -af <contigs.fa> -gff <genes.gff> -pf <proteins.faa> -o <poem_results_dir> [--model <name>] [--annotator <name>]
   poem --test 
 
 Input options:
@@ -41,6 +41,9 @@ Optional arguments:
                   Default: all_species (pooled classifier).
                   Species-specific classifiers can be selected
                   using their names in model_manifest.json.
+  --annotator <name>  Functional annotation tool
+                      Supported: diamond, mmseqs2
+                      Default: diamond
   --test          Run POEM using the example dataset
   -h, --help      Show this help message
 
@@ -57,6 +60,8 @@ Examples:
   poem -1 R1.fq -2 R2.fq -a megahit -o results/
   poem -af contigs.fa -o results/
   poem -af contigs.fa -gff genes.gff -pf proteins.faa -o results/
+  poem -1 R1.fq -2 R2.fq -o results/ --annotator mmseqs2
+  poem -af contigs.fa -o results/ --annotator mmseqs2
   poem --test
 EOF
 }
@@ -77,7 +82,8 @@ assembler="spades"
 assembler_specified=false
 test_mode=false
 operon_model="all_species"
-
+annotator="diamond"
+annotator_specified=false
 
 # ==================================================
 # 4. Parse command-line arguments
@@ -93,7 +99,7 @@ while [[ $# -gt 0 ]]; do
 
     case "$1" in
 
-        -1|-2|-af|-gff|-pf|-o|-a|--model)
+        -1|-2|-af|-gff|-pf|-o|-a|--model|--annotator)
             if [ $# -lt 2 ] || [[ "$2" == -* ]]; then
                 echo "Error: Missing value for $1"
                 exit 1
@@ -110,6 +116,10 @@ while [[ $# -gt 0 ]]; do
                 -a)
                     assembler="$2"
                     assembler_specified=true
+                    ;;
+                --annotator)
+                    annotator="$2"
+                    annotator_specified=true
                     ;;
             esac
 
@@ -146,7 +156,7 @@ if [ "$test_mode" = true ]; then
     if [ -n "$input_path1" ] || [ -n "$input_path2" ] ||
        [ -n "$assembled_input" ] || [ -n "$gff_input" ] ||
        [ -n "$protein_input" ] || [ -n "$output_dir" ] ||
-       [ "$assembler_specified" = true ]; then
+       [ "$assembler_specified" = true ] || [ "$annotator_specified" = true ]; then
         echo "Error: --test cannot be combined with other input options."
         exit 1
     fi
@@ -225,6 +235,15 @@ if [ "$input_mode" = "reads" ]; then
             ;;
     esac
 
+    case "$annotator" in
+        diamond|mmseqs2) ;;
+        *)
+        echo "Error: Invalid annotation tool '$annotator'"
+        echo "Supported annotation tools: diamond, mmseqs2"
+        exit 1
+        ;;
+esac
+
 else
 
     if [ ! -s "$assembled_input" ]; then
@@ -263,6 +282,7 @@ echo "=================================================="
 echo "Input mode: $input_mode"
 echo "Results directory: $output_dir"
 echo "Operon prediction model: $operon_model"
+echo "Functional annotation tool: $annotator"
 
 if [ "$input_mode" = "reads" ]; then
     echo "Read 1: $input_path1"
@@ -376,9 +396,9 @@ fi
 # 12. Function prediction
 # ==================================================
 
-echo "------------------------ Step 3: Starting function prediction ------------------------"
+echo "------------------------ Step 3: Starting function prediction using $annotator------------------------"
 
-run_stage function-prediction
+run_stage function-prediction --annotator "$annotator"
 
 echo "------------------------ Step 3: Function prediction completed successfully ------------------------"
 

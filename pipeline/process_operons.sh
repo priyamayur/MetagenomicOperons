@@ -57,7 +57,7 @@ SCRIPTPATH=$(dirname "$SCRIPT") || exit 1
 source "$SCRIPTPATH/config_pipeline" || exit 1
 
 cog_reference="${cog_path}/cog-20.cog.csv"
-diamond_matches="${function_prediction_path}/diamond_cog_reference.tsv"
+diamond_matches="${function_prediction_path}/cog_reference.tsv"
 operon_pairs="${operon_output_path}/gene_pair_names_to_operon.csv"
 gene_clusters="${cdhit_output_path}/gene_to_clusters"
 gene_to_cog="${operon_output_path}/gene_to_cogId.pkl"

@@ -73,6 +73,7 @@ stage_value=""
 output_folder=""
 assembly_method="spades"
 operon_model="all_species"
+annotator="diamond"
 
 read_file_1=""
 read_file_2=""
@@ -105,7 +106,7 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
 
-        -s|--stage|-a|-1|-2|-o|-af|-gf|-gc|-fpo|-opo|-cdo|-coo|--model)
+        -s|--stage|-a|-1|-2|-o|-af|-gf|-gc|-fpo|-opo|-cdo|-coo|--model|--annotator)
 
             if [ $# -lt 2 ] || [[ "$2" == -* ]]; then
               if [[ "$1" == "-s" || "$1" == "--stage" ]] &&
@@ -132,6 +133,7 @@ while [[ $# -gt 0 ]]; do
                 -cdo) cdhit_prediction_output="$2" ;;
                 -coo) core_operon_output="$2" ;;
                 --model) operon_model="$2" ;;
+                --annotator) annotator="$2" ;;
             esac
 
             shift 2
@@ -278,8 +280,18 @@ case "$stage_value" in
 
         gene_file="${gene_file:-${gene_prediction_folder}/protein.translations.faa}"
 
+        case "$annotator" in
+            diamond|mmseqs2) ;;
+            *)
+                echo "Error: Invalid annotation tool '$annotator'"
+                echo "Supported annotation tools: diamond, mmseqs2"
+                exit 1
+                ;;
+        esac
+
         "$pipeline_dir/function_prediction.sh" \
             -gf "$gene_file" \
+            --annotator "$annotator" \
             -o "$function_prediction_folder"
         ;;
 
